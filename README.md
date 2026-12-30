@@ -1,6 +1,6 @@
 # HORSE Poker
 
-A mobile (Android, portrait) **HORSE** mixed-poker game built in Unity 6 (6000.0.77f1) — play against three AI opponents through the five-game rotation:
+A **HORSE** mixed-poker game for the browser ([play it](https://horse.stephens.page/unity/)) and Android, built in Unity 6 (6000.5.4f1) — play against three AI opponents through the five-game rotation:
 
 - **H** — Texas Hold'em (high)
 - **O** — Omaha Eight-or-Better (hi-lo split)
@@ -29,18 +29,33 @@ The game rotates one variant per hand. Fixed-limit betting with blinds (flop gam
 | `Assets/Scripts/PokerGame.cs` | Table UI + touch input + AI pacing |
 | `Assets/Scripts/GameBootstrap.cs` | Camera + game setup |
 | `Assets/Editor/CIBuild.cs` | Headless scene setup + Android APK build |
+| `Assets/Editor/WebBuild.cs` | Headless browser build |
+| `Assets/WebGLTemplates/Horse` | Page that hosts the browser build, with its sound button |
 | `Assets/Editor/EvalTest.cs` | Hand-evaluator unit checks |
 | `Assets/Editor/SimTest.cs` | All-AI soak test (chip conservation) |
 
 ## Headless tests
 
 ```sh
-UNITY=/Applications/Unity/Hub/Editor/6000.0.77f1/Unity.app/Contents/MacOS/Unity
+UNITY=/Applications/Unity/Hub/Editor/6000.5.4f1/Unity.app/Contents/MacOS/Unity
 # 17/17 hand-evaluation assertions
 "$UNITY" -batchmode -quit -nographics -projectPath . -executeMethod CardGame.EditorTools.EvalTest.RunTests -logFile eval.log
 # 400 all-AI hands: rotation, termination, chip conservation
 "$UNITY" -batchmode -quit -nographics -projectPath . -executeMethod CardGame.EditorTools.SimTest.RunSim -logFile sim.log
 ```
+
+## Building for the browser (headless)
+
+```sh
+"$UNITY" -batchmode -nographics -buildTarget WebGL \
+  -projectPath . \
+  -executeMethod CardGame.EditorTools.WebBuild.Build \
+  -logFile web.log
+brotli -q 9 Builds/Web/Build/*   # the web server sends these smaller copies
+```
+
+`Builds/Web/` is served at <https://horse.stephens.page/unity/>. The page around it lives in
+[bevy-horse-poker](https://github.com/JacobStephens2/bevy-horse-poker).
 
 ## Building an APK (headless)
 
