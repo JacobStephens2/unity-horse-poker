@@ -16,7 +16,7 @@ namespace CardGame
         private TouchButton _btnFold, _btnCall, _btnRaise, _btnDeal;
         private Sprite _face, _back;
 
-        private int _lastHand, _lastStreet, _lastPot;
+        private int _lastHand, _lastStreet, _lastPot, _lastFolded, _lastToAct;
         private TableState _lastState;
         private bool _sfxReady;
 
@@ -35,7 +35,7 @@ namespace CardGame
             _btnRaise = MakeButton("RAISE", new Color(0.20f, 0.60f, 0.32f));
             _btnDeal = MakeButton("DEAL", new Color(0.30f, 0.55f, 0.35f));
 
-            _btnFold.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Fold(); _table.HumanAct(ActionType.Fold); AfterHuman(); } };
+            _btnFold.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Click(); _table.HumanAct(ActionType.Fold); AfterHuman(); } };
             _btnCall.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Click(); var v = _table.GetHumanOptions(); _table.HumanAct(v.CanCheck ? ActionType.Check : ActionType.Call); AfterHuman(); } };
             _btnRaise.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Click(); var v = _table.GetHumanOptions(); _table.HumanAct(v.CanRaise ? ActionType.Raise : (v.CanCheck ? ActionType.Check : ActionType.Call)); AfterHuman(); } };
             _btnDeal.Clicked += () => { if (_table.State == TableState.HandOver) { Sfx.Click(); _table.StartHand(); _timer = 0; Render(); } };
@@ -167,15 +167,34 @@ namespace CardGame
             _music.SetTension(over ? 0f : (_table.Pot - 80) / 140f);
         }
 
+        // Plays the one sound that fits what changed since the last render.
         private void FireSfx()
         {
-            if (!_sfxReady) return;
-            if (_table.HandNo != _lastHand || (_table.Street != _lastStreet && _table.State != TableState.HandOver)) Sfx.Deal();
-            if (_table.Pot > _lastPot) Sfx.Chip();
-            if (_table.State == TableState.HandOver && _lastState != TableState.HandOver) Sfx.Win();
+            int folded = 0;
+            foreach (var p in _table.Players) if (p.Folded) folded++;
+            bool over = _table.State == TableState.HandOver;
+
+            if (_sfxReady)
+            {
+                var you = _table.Players[0];
+                if (over && _lastState != TableState.HandOver)
+                {
+                    if (you.LastResultDelta > 0) Sfx.Win();
+                    else if (you.Folded) Sfx.Chip(); // someone else rakes it in
+                    else Sfx.Lose();
+                }
+                else if (over) { }
+                else if (_table.HandNo != _lastHand || _table.Street != _lastStreet) Sfx.Deal();
+                else if (_table.Pot > _lastPot) Sfx.Chip();
+                else if (folded > _lastFolded) Sfx.Fold();
+                else if (_table.ToActSeat != _lastToAct && _lastToAct >= 0 && _table.Players[_lastToAct].CanAct) Sfx.Check();
+            }
+
             _lastHand = _table.HandNo;
             _lastStreet = _table.Street;
             _lastPot = _table.Pot;
+            _lastFolded = folded;
+            _lastToAct = _table.ToActSeat;
             _lastState = _table.State;
         }
 
