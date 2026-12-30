@@ -7,6 +7,7 @@ namespace CardGame
     public class PokerGame : MonoBehaviour
     {
         private HorseTable _table;
+        private MusicPlayer _music;
         private GameObject _dyn;
         private float _hH, _hW, _aspect;
         private float _timer;
@@ -41,6 +42,7 @@ namespace CardGame
 
             Layout();
             Sfx.Init(gameObject);
+            _music = GetComponent<MusicPlayer>();
             _table = new HorseTable(4); // You + 3 AI opponents
             _lastHand = 0; _lastStreet = 0; _lastPot = 0; _lastState = TableState.HandOver; _sfxReady = true;
             _table.StartHand();
@@ -161,6 +163,8 @@ namespace CardGame
 
             UpdateButtons();
             FireSfx();
+            // A quiet hand reaches about 80 before the first bet; a raised one passes 200.
+            _music.SetTension(over ? 0f : (_table.Pot - 80) / 140f);
         }
 
         private void FireSfx()
