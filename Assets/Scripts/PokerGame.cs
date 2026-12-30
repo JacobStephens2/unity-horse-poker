@@ -8,7 +8,7 @@ namespace CardGame
     {
         private HorseTable _table;
         private GameObject _dyn;
-        private float _hH, _hW;
+        private float _hH, _hW, _aspect;
         private float _timer;
 
         private TextMesh _variantLabel, _handLabel, _potLabel, _msgLabel;
@@ -21,31 +21,25 @@ namespace CardGame
 
         private void Start()
         {
-            var cam = Camera.main;
-            _hH = cam.orthographicSize;
-            _hW = _hH * cam.aspect;
-
             _face = SpriteFactory.RoundedRect(100, 140, 16, Color.white, new Color(0.80f, 0.80f, 0.84f), 3);
             _back = SpriteFactory.RoundedRect(100, 140, 16, new Color(0.16f, 0.32f, 0.55f), new Color(0.85f, 0.88f, 0.95f), 6);
 
-            _variantLabel = TextFactory.Create("Variant", null, new Vector3(0, _hH - 0.55f, 0), 46, Color.white);
-            _handLabel = TextFactory.Create("Hand", null, new Vector3(0, _hH - 1.05f, 0), 28, new Color(0.78f, 0.85f, 0.78f));
-            _potLabel = TextFactory.Create("Pot", null, new Vector3(0, 1.9f, 0), 36, new Color(1f, 0.9f, 0.5f));
-            _msgLabel = TextFactory.Create("Msg", null, new Vector3(0, -_hH + 2.35f, 0), 30, new Color(0.95f, 0.95f, 0.7f));
+            _variantLabel = TextFactory.Create("Variant", null, Vector3.zero, 46, Color.white);
+            _handLabel = TextFactory.Create("Hand", null, Vector3.zero, 28, new Color(0.78f, 0.85f, 0.78f));
+            _potLabel = TextFactory.Create("Pot", null, Vector3.zero, 36, new Color(1f, 0.9f, 0.5f));
+            _msgLabel = TextFactory.Create("Msg", null, Vector3.zero, 30, new Color(0.95f, 0.95f, 0.7f));
 
-            float bw = _hW * 0.58f;
-            float bScale = Mathf.Min(1f, bw / 2.4f);
-            float by = -_hH + 0.95f;
-            _btnFold = MakeButton("FOLD", new Vector3(-_hW * 0.64f, by, 0), new Color(0.70f, 0.25f, 0.25f), bScale);
-            _btnCall = MakeButton("CHECK", new Vector3(0, by, 0), new Color(0.20f, 0.45f, 0.80f), bScale);
-            _btnRaise = MakeButton("RAISE", new Vector3(_hW * 0.64f, by, 0), new Color(0.20f, 0.60f, 0.32f), bScale);
-            _btnDeal = MakeButton("DEAL", new Vector3(0, by, 0), new Color(0.30f, 0.55f, 0.35f), Mathf.Min(1f, (_hW * 0.8f) / 2.4f));
+            _btnFold = MakeButton("FOLD", new Color(0.70f, 0.25f, 0.25f));
+            _btnCall = MakeButton("CHECK", new Color(0.20f, 0.45f, 0.80f));
+            _btnRaise = MakeButton("RAISE", new Color(0.20f, 0.60f, 0.32f));
+            _btnDeal = MakeButton("DEAL", new Color(0.30f, 0.55f, 0.35f));
 
             _btnFold.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Fold(); _table.HumanAct(ActionType.Fold); AfterHuman(); } };
             _btnCall.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Click(); var v = _table.GetHumanOptions(); _table.HumanAct(v.CanCheck ? ActionType.Check : ActionType.Call); AfterHuman(); } };
             _btnRaise.Clicked += () => { if (_table.AwaitingHuman) { Sfx.Click(); var v = _table.GetHumanOptions(); _table.HumanAct(v.CanRaise ? ActionType.Raise : (v.CanCheck ? ActionType.Check : ActionType.Call)); AfterHuman(); } };
             _btnDeal.Clicked += () => { if (_table.State == TableState.HandOver) { Sfx.Click(); _table.StartHand(); _timer = 0; Render(); } };
 
+            Layout();
             Sfx.Init(gameObject);
             _table = new HorseTable(4); // You + 3 AI opponents
             _lastHand = 0; _lastStreet = 0; _lastPot = 0; _lastState = TableState.HandOver; _sfxReady = true;
@@ -53,11 +47,37 @@ namespace CardGame
             Render();
         }
 
-        private TouchButton MakeButton(string label, Vector3 pos, Color color, float scale)
+        // Fits the table to the screen. Runs again when its shape changes: a browser
+        // window is resized, or a phone is turned.
+        private void Layout()
+        {
+            var cam = Camera.main;
+            _aspect = cam.aspect;
+            _hH = cam.orthographicSize;
+            _hW = _hH * Mathf.Min(_aspect, 1.2f); // keep the seats together on wide screens
+
+            _variantLabel.transform.position = new Vector3(0, _hH - 0.55f, 0);
+            _handLabel.transform.position = new Vector3(0, _hH - 1.05f, 0);
+            _potLabel.transform.position = new Vector3(0, 1.9f, 0);
+            _msgLabel.transform.position = new Vector3(0, -_hH + 2.35f, 0);
+
+            float scale = Mathf.Min(1f, _hW * 0.58f / 2.4f);
+            float y = -_hH + 0.95f;
+            Place(_btnFold, -_hW * 0.64f, y, scale);
+            Place(_btnCall, 0, y, scale);
+            Place(_btnRaise, _hW * 0.64f, y, scale);
+            Place(_btnDeal, 0, y, Mathf.Min(1f, _hW * 0.8f / 2.4f));
+        }
+
+        private static void Place(TouchButton button, float x, float y, float scale)
+        {
+            button.transform.position = new Vector3(x, y, 0);
+            button.transform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private TouchButton MakeButton(string label, Color color)
         {
             var go = new GameObject(label);
-            go.transform.position = pos;
-            go.transform.localScale = new Vector3(scale, scale, 1f);
             var b = go.AddComponent<TouchButton>();
             b.Init(label, color);
             return b;
@@ -67,6 +87,7 @@ namespace CardGame
 
         private void Update()
         {
+            if (!Mathf.Approximately(Camera.main.aspect, _aspect)) { Layout(); Render(); }
             HandleTouch();
 
             if (_table.State == TableState.Running)

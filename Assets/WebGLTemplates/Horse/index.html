@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play HORSE Poker in Unity</title>
+<meta name="theme-color" content="#1a4533">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a4533'/%3E%3Cpath fill='%23f5f5eb' d='M16 5c4 5 9 7 9 12a5 5 0 0 1-8 4l2 6h-6l2-6a5 5 0 0 1-8-4c0-5 5-7 9-12z'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; background: #1a4533; color: #f5f5eb; font: 600 15px/1 system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  nav { flex: none; display: flex; justify-content: space-between; padding: 10px 12px; }
+  nav > * { font: inherit; color: inherit; text-decoration: none; padding: 11px 14px; border: 1px solid #f5f5eb55; border-radius: 6px; background: #0d2f22; cursor: pointer; }
+  nav > :hover { border-color: #f2d966; }
+  nav > :focus-visible { outline: 3px solid #f2d966; outline-offset: 2px; }
+  main { flex: 1; min-height: 0; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: 0; touch-action: none; }
+  #loading { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; line-height: 1.5; pointer-events: none; }
+  .ready #loading { display: none; }
+</style>
+<script>
+  // Browsers start audio paused until the player clicks, and the game has no
+  // volume control, so the page resumes and pauses its audio.
+  const contexts = [];
+  window.AudioContext = class extends window.AudioContext {
+    constructor(...options) { super(...options); contexts.push(this); }
+  };
+  let sound = true;
+  try { sound = localStorage.getItem("horse-sound") !== "off"; } catch {}
+  // Unity resumes its own audio on every click, so pausing has to come after that.
+  const applySound = () => setTimeout(() => contexts.forEach(context => sound ? context.resume() : context.suspend()));
+  for (const event of ["pointerup", "click", "touchend", "keydown"]) addEventListener(event, applySound, true);
+</script>
+</head>
+<body>
+<nav><a href="../">All versions</a><button id="sound" type="button"></button></nav>
+<main>
+  <canvas id="unity-canvas" tabindex="-1" aria-label="HORSE poker table. Tap or click Fold, Call or Raise."></canvas>
+  <p id="loading">Dealing you in…</p>
+</main>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+  const button = document.getElementById("sound");
+  const label = () => { button.textContent = sound ? "Sound on" : "Sound off"; button.setAttribute("aria-pressed", sound); };
+  button.onclick = () => {
+    sound = !sound;
+    try { localStorage.setItem("horse-sound", sound ? "on" : "off"); } catch {}
+    label();
+  };
+  label();
+  createUnityInstance(document.getElementById("unity-canvas"), {
+    dataUrl: "Build/{{{ DATA_FILENAME }}}",
+    frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+    codeUrl: "Build/{{{ CODE_FILENAME }}}",
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+  }).then(
+    () => document.body.classList.add("ready"),
+    error => { document.getElementById("loading").textContent = "The game couldn't start in this browser."; console.error(error); });
+</script>
+<noscript>The game needs JavaScript and WebAssembly.</noscript>
+</body>
+</html>
